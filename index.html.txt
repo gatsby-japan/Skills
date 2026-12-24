@@ -1,0 +1,2282 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0">
+<title>元素騎士オンライン風 6職スキルシミュレーター</title>
+<style>
+  :root {
+    --bg-top: #04081d;
+    --bg-mid: #0b1c4f;
+    --bg-bot: #050a24;
+    --panel: rgba(9, 18, 48, 0.92);
+    --border: rgba(125, 211, 252, 0.25);
+    --cyan: #38bdf8;
+    --emerald: #34d399;
+    --gold: #fbbf24;
+    --rose: #fb7185;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --font: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, -apple-system, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    font-family: var(--font);
+    color: var(--text);
+    background: linear-gradient(180deg, var(--bg-top) 0%, #091542 42%, var(--bg-mid) 62%, #09143c 82%, var(--bg-bot) 100%);
+    overflow-x: hidden;
+  }
+
+  button, input {
+    font-family: inherit;
+    touch-action: manipulation;
+  }
+
+  /* Subtle JS error bar (hidden unless an error occurs) */
+  #err-bar {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 9999;
+    padding: 8px 12px;
+    background: #7f1d1d;
+    color: #fee2e2;
+    font-size: 12px;
+    font-weight: 700;
+    border-bottom: 1px solid #f87171;
+    word-break: break-all;
+  }
+
+  /* Top Header */
+  .top-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(6, 13, 38, 0.95);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 10px;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.48);
+  }
+
+  .header-inner {
+    max-width: 1560px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .header-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 800;
+    font-size: 14px;
+    color: #fde68a;
+    white-space: nowrap;
+  }
+
+  .brand-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, #1d4ed8, #0f172a);
+    border: 1px solid rgba(251, 191, 36, 0.75);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+  }
+
+  .job-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    flex: 1;
+  }
+
+  .job-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 9px;
+    border-radius: 9px;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(15, 23, 42, 0.85);
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .job-tab.active {
+    background: linear-gradient(180deg, #0ea5e9, #0369a1);
+    border-color: #bae6fd;
+    color: #fff;
+    box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
+  }
+
+  .tab-badge {
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: rgba(2, 6, 23, 0.65);
+    color: #fde68a;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ctrl-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .mode-toggle {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 9px;
+    background: rgba(2, 6, 23, 0.85);
+    border: 1px solid rgba(125, 211, 252, 0.35);
+  }
+
+  .mode-btn {
+    border: none;
+    background: transparent;
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .mode-btn.add.active {
+    background: #38bdf8;
+    color: #082f49;
+  }
+
+  .mode-btn.sub.active {
+    background: #f43f5e;
+    color: #fff;
+  }
+
+  .btn {
+    padding: 5px 9px;
+    border-radius: 8px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(30, 41, 59, 0.88);
+    color: #f1f5f9;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .btn:hover:not(:disabled) {
+    border-color: rgba(125, 211, 252, 0.75);
+    background: rgba(51, 65, 85, 0.95);
+  }
+
+  .btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .btn.primary { border-color: rgba(56, 189, 248, 0.65); background: rgba(3, 105, 161, 0.55); color: #e0f2fe; }
+  .btn.emerald { border-color: rgba(52, 211, 153, 0.65); background: rgba(6, 95, 70, 0.55); color: #d1fae5; }
+  .btn.warn    { border-color: rgba(251, 191, 36, 0.55); background: rgba(120, 53, 15, 0.5); color: #fef3c7; }
+  .btn.danger  { border-color: rgba(251, 113, 133, 0.55); background: rgba(136, 19, 55, 0.5); color: #ffe4e6; }
+
+  /* Main Layout */
+  .workspace {
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 10px;
+    align-items: start;
+  }
+
+  @media (max-width: 980px) {
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Tree Card */
+  .tree-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  }
+
+  .tree-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 10px;
+    background: rgba(5, 11, 32, 0.88);
+    border-bottom: 1px solid rgba(125, 211, 252, 0.16);
+    font-size: 11px;
+  }
+
+  .tree-scroll {
+    position: relative;
+    width: 100%;
+    height: 74vh;
+    min-height: 460px;
+    max-height: 820px;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    background-color: #050a24;
+    background-image:
+      radial-gradient(circle at 12% 18%, rgba(255,255,255,0.65) 1px, transparent 1.5px),
+      radial-gradient(circle at 28% 74%, rgba(255,255,255,0.45) 1px, transparent 1.5px),
+      radial-gradient(circle at 46% 32%, rgba(255,255,255,0.6) 1px, transparent 1.5px),
+      radial-gradient(circle at 67% 14%, rgba(255,255,255,0.5) 1px, transparent 1.5px),
+      radial-gradient(circle at 84% 62%, rgba(255,255,255,0.65) 1px, transparent 1.5px),
+      radial-gradient(circle at 91% 28%, rgba(186,230,253,0.75) 1.2px, transparent 1.8px),
+      radial-gradient(ellipse at 50% 42%, rgba(56,189,248,0.14) 0%, transparent 65%),
+      linear-gradient(180deg, #04081d 0%, #09174a 45%, #0c1f5d 60%, #0a2466 80%, #0c2b6b 100%);
+    background-size: 320px 260px, 280px 300px, 340px 280px, 260px 240px, 300px 320px, 360px 290px, 100% 100%, 100% 100%;
+  }
+
+  .tree-sizer {
+    position: relative;
+    margin: 0 auto;
+  }
+
+  .tree-stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1000px;
+    height: 820px;
+    transform-origin: 0 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .horizon {
+    position: absolute;
+    left: 0;
+    width: 1000px;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .horizon-1 {
+    top: 430px;
+    height: 14px;
+    background: linear-gradient(180deg, transparent, rgba(56,189,248,0.28) 40%, rgba(232,121,249,0.5) 52%, rgba(56,189,248,0.22) 66%, transparent);
+    filter: blur(2px);
+  }
+  .horizon-2 {
+    top: 605px;
+    height: 10px;
+    background: linear-gradient(180deg, transparent, rgba(99,102,241,0.22) 40%, rgba(244,114,182,0.4) 52%, rgba(56,189,248,0.2) 66%, transparent);
+    filter: blur(2px);
+  }
+
+  .edges-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1000px;
+    height: 820px;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .nodes-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1000px;
+    height: 820px;
+    z-index: 4;
+  }
+
+  /* Nodes */
+  .node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    z-index: 5;
+  }
+
+  .node:hover { z-index: 20; }
+  .node.selected { z-index: 30; }
+
+  .node-halo {
+    position: absolute;
+    top: 23px;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 84px;
+    height: 84px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  .node.is-root .node-halo {
+    width: 122px;
+    height: 122px;
+    top: 30px;
+    background: radial-gradient(circle, rgba(224,242,254,0.85) 0%, rgba(56,189,248,0.45) 40%, transparent 72%);
+  }
+
+  .node.learned:not(.is-root) .node-halo {
+    background: radial-gradient(circle, rgba(186,230,253,0.68) 0%, rgba(56,189,248,0.34) 42%, transparent 74%);
+  }
+
+  .node.learnable:not(.learned) .node-halo {
+    background: radial-gradient(circle, rgba(110,231,183,0.62) 0%, rgba(16,185,129,0.28) 44%, transparent 74%);
+  }
+
+  .node.is-max .node-halo {
+    background: radial-gradient(circle, rgba(254,240,138,0.75) 0%, rgba(245,158,11,0.34) 44%, transparent 74%);
+  }
+
+  .node-icon {
+    position: relative;
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .node.is-root .node-icon { width: 64px; height: 64px; }
+  .node.type-stat .node-icon { width: 42px; height: 42px; }
+  .node.locked .node-icon { filter: grayscale(0.78) brightness(0.55); }
+  .node.learnable:not(.learned) .node-icon { filter: brightness(0.92); }
+
+  .node.selected .node-icon::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 2.5px solid #fde047;
+    box-shadow: 0 0 12px rgba(253, 224, 71, 0.9);
+    pointer-events: none;
+    animation: goldPulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes goldPulse {
+    0%, 100% { transform: scale(1); opacity: 0.95; }
+    50% { transform: scale(1.07); opacity: 0.65; }
+  }
+
+  .corner-badge {
+    position: absolute;
+    top: -4px;
+    left: -5px;
+    width: 19px;
+    height: 19px;
+    pointer-events: none;
+    z-index: 4;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.85));
+  }
+
+  /* 4 Clickable Star Buttons */
+  .stars-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    margin-top: -2px;
+    margin-bottom: 1px;
+    z-index: 6;
+  }
+
+  .star-btn {
+    width: 15px;
+    height: 15px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    line-height: 1;
+    color: #64748b;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.95);
+  }
+
+  .star-btn.dark { color: #22c55e; opacity: 0.85; }
+  .star-btn.gold { color: #facc15; text-shadow: 0 0 4px rgba(250,204,21,0.8), 0 1px 2px #000; }
+
+  .node-label {
+    padding: 1px 6px 2px;
+    border-radius: 4px;
+    background: linear-gradient(180deg, #8b3119, #541a0d);
+    border: 1px solid #d99b3d;
+    color: #fff7e6;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.85);
+  }
+
+  .node.is-root .node-label {
+    font-size: 12px;
+    padding: 2px 9px;
+    background: rgba(15, 23, 42, 0.92);
+    border-color: #facc15;
+    color: #fef08a;
+  }
+
+  .node.is-max .node-label {
+    border-color: #fde047;
+    color: #fef08a;
+  }
+
+  .node.locked .node-label {
+    opacity: 0.62;
+    background: #241916;
+    border-color: #6b5842;
+    color: #cbd5e1;
+  }
+
+  .node.learnable:not(.learned) .node-label {
+    border-color: #34d399;
+  }
+
+  /* Sidebar */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  }
+
+  .card-title {
+    margin: 0 0 7px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #bae6fd;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .sp-line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 5px;
+  }
+
+  .sp-big {
+    font-size: 24px;
+    font-weight: 900;
+    color: #38bdf8;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sp-input {
+    width: 54px;
+    padding: 2px 5px;
+    border-radius: 6px;
+    border: 1px solid rgba(125, 211, 252, 0.45);
+    background: #020617;
+    color: #fde68a;
+    font-weight: 800;
+    font-size: 12px;
+    text-align: right;
+  }
+
+  .bar-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #020617;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #38bdf8, #34d399);
+    transition: width 0.2s ease;
+  }
+  .bar-fill.over { background: linear-gradient(90deg, #ef4444, #f43f5e); }
+
+  .hint-box {
+    margin-top: 6px;
+    padding: 5px 7px;
+    border-radius: 7px;
+    background: rgba(120, 53, 15, 0.28);
+    border: 1px solid rgba(251, 191, 36, 0.34);
+    color: #fde68a;
+    font-size: 10.5px;
+    line-height: 1.4;
+  }
+
+  .insp-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .insp-icon {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+  }
+
+  .insp-name {
+    font-size: 14px;
+    font-weight: 900;
+    color: #fef08a;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .insp-sub {
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+
+  .rename-row {
+    display: none;
+    gap: 5px;
+    margin-bottom: 7px;
+  }
+  .rename-row.open { display: flex; }
+  .rename-input {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(56,189,248,0.55);
+    background: #020617;
+    color: #fff;
+    font-size: 12px;
+  }
+
+  .insp-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 7px;
+  }
+
+  .mini-box {
+    background: rgba(2, 6, 23, 0.65);
+    border: 1px solid rgba(125,211,252,0.16);
+    border-radius: 8px;
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+
+  .mini-lbl { font-size: 10px; color: var(--muted); }
+  .mini-val { font-weight: 800; color: #f8fafc; font-variant-numeric: tabular-nums; }
+
+  .stepper-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin: 6px 0;
+  }
+
+  .round-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.45);
+    font-size: 20px;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .round-btn.minus { background: linear-gradient(180deg, #f43f5e, #be123c); color: #fff; }
+  .round-btn.plus  { background: linear-gradient(180deg, #38bdf8, #0284c7); color: #082f49; }
+  .round-btn:disabled { opacity: 0.3; filter: grayscale(1); cursor: not-allowed; }
+
+  .star-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin-bottom: 7px;
+  }
+
+  .prereq-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 7px;
+    font-size: 10.5px;
+    color: #cbd5e1;
+  }
+
+  .chip {
+    padding: 2px 6px;
+    border-radius: 6px;
+    border: 1px solid rgba(125,211,252,0.35);
+    background: rgba(15,23,42,0.88);
+    color: #bae6fd;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .chip.ok { border-color: rgba(52,211,153,0.65); color: #a7f3d0; }
+
+  .toggle-max-box {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 8px;
+    margin-bottom: 7px;
+    border-radius: 8px;
+    background: rgba(14,116,144,0.25);
+    border: 1px solid rgba(56,189,248,0.45);
+    font-size: 11px;
+  }
+
+  .branch-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 11px;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    font-size: 11px;
+  }
+
+  .stat-cell {
+    background: rgba(2,6,23,0.6);
+    border: 1px solid rgba(148,163,184,0.2);
+    border-radius: 7px;
+    padding: 4px 7px;
+  }
+  .stat-cell.inh {
+    border-color: rgba(244,114,182,0.42);
+    background: rgba(80,7,36,0.28);
+  }
+  .stat-val { font-weight: 800; color: #a7f3d0; font-variant-numeric: tabular-nums; }
+  .stat-cell.inh .stat-val { color: #fbcfe8; }
+
+  .acq-list {
+    max-height: 220px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+  }
+
+  .acq-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 7px;
+    background: rgba(2,6,23,0.58);
+    border: 1px solid rgba(148,163,184,0.18);
+  }
+
+  .acq-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 11px;
+    cursor: pointer;
+    text-align: left;
+    padding: 0;
+  }
+
+  .acq-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .acq-lv { color: #fde68a; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  .acq-minus {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid rgba(251,113,133,0.6);
+    background: rgba(225,29,72,0.42);
+    color: #ffe4e6;
+    font-weight: 900;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* Toast */
+  #toast-wrap {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    pointer-events: none;
+    max-width: 94vw;
+  }
+
+  .toast {
+    pointer-events: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(125,211,252,0.55);
+    color: #f8fafc;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.65);
+  }
+  .toast.warn { border-color: rgba(251,191,36,0.85); color: #fef3c7; }
+  .toast.ok   { border-color: rgba(52,211,153,0.85); color: #d1fae5; }
+</style>
+</head>
+<body>
+
+<div id="err-bar"></div>
+
+<header class="top-header">
+  <div class="header-inner">
+    <div class="header-row">
+      <div class="brand">
+        <span class="brand-icon">⚔</span>
+        <span>元素騎士 6職スキルシミュレーター</span>
+      </div>
+      <div class="job-tabs" id="job-tabs"></div>
+    </div>
+    <div class="header-row">
+      <div class="ctrl-group">
+        <div class="mode-toggle" role="group" aria-label="操作モード">
+          <button type="button" class="mode-btn add active" id="btn-mode-add">＋ 追加</button>
+          <button type="button" class="mode-btn sub" id="btn-mode-sub">－ 削減</button>
+        </div>
+        <button type="button" class="btn warn" id="btn-undo" disabled>↩ 戻す <span id="undo-count"></span></button>
+      </div>
+      <div class="ctrl-group">
+        <button type="button" class="btn primary" id="btn-preset-img">画像の状態</button>
+        <button type="button" class="btn" id="btn-preset-lv1">全Lv1</button>
+        <button type="button" class="btn warn" id="btn-preset-max">全MAX</button>
+        <button type="button" class="btn danger" id="btn-preset-reset">リセット</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="workspace">
+  <!-- Interactive Skill Tree -->
+  <section class="tree-card">
+    <div class="tree-toolbar">
+      <span id="stage-title" style="color:#bae6fd; font-weight:800;">ウォーロック</span>
+      <span style="color:#94a3b8;">星タップ直接変更 / 右クリック・Shift+クリック・長押し(0.5s)で-1</span>
+      <div style="display:flex; align-items:center; gap:4px;">
+        <button type="button" class="btn" id="btn-zoom-out">－</button>
+        <span id="zoom-val" style="min-width:42px; text-align:center; font-weight:800; color:#bae6fd; font-variant-numeric:tabular-nums;">100%</span>
+        <button type="button" class="btn" id="btn-zoom-in">＋</button>
+        <button type="button" class="btn" id="btn-fit">全体表示</button>
+      </div>
+    </div>
+    <div class="tree-scroll" id="tree-scroll">
+      <div class="tree-sizer" id="tree-sizer">
+        <div class="tree-stage" id="tree-stage">
+          <div class="horizon horizon-1"></div>
+          <div class="horizon horizon-2"></div>
+          <svg class="edges-svg" id="edges-svg" viewBox="0 0 1000 820"></svg>
+          <div class="nodes-layer" id="nodes-layer"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Right Control Sidebar -->
+  <aside class="sidebar">
+    <!-- 1. Selected Node Inspector -->
+    <div class="card">
+      <div class="insp-head">
+        <div class="insp-icon" id="insp-icon"></div>
+        <div style="flex:1; min-width:0;">
+          <div class="insp-name" id="insp-name" title="クリックまたは右のボタンで名称変更"></div>
+          <div class="insp-sub" id="insp-sub"></div>
+        </div>
+        <button type="button" class="btn" id="btn-rename">✎</button>
+      </div>
+
+      <div class="rename-row" id="rename-row">
+        <input type="text" class="rename-input" id="rename-input" maxlength="28">
+        <button type="button" class="btn primary" id="btn-rename-save">保存</button>
+        <button type="button" class="btn" id="btn-rename-cancel">取消</button>
+      </div>
+
+      <div class="toggle-max-box" id="toggle-max-box">
+        <span style="font-weight:700; color:#bae6fd;">最大Lv切替</span>
+        <div style="display:flex; gap:4px;">
+          <button type="button" class="btn" id="btn-tmax-1">1pt固定</button>
+          <button type="button" class="btn" id="btn-tmax-5">Lv5(★4)</button>
+        </div>
+      </div>
+
+      <div class="insp-grid">
+        <div class="mini-box">
+          <div class="mini-lbl">現在レベル</div>
+          <div class="mini-val" id="insp-lv">-</div>
+        </div>
+        <div class="mini-box">
+          <div class="mini-lbl">消費ポイント</div>
+          <div class="mini-val" id="insp-pt">-</div>
+        </div>
+      </div>
+
+      <div class="prereq-row" id="insp-prereq"></div>
+
+      <div class="stepper-row" id="insp-stepper">
+        <button type="button" class="round-btn minus" id="btn-insp-dec">−</button>
+        <span id="insp-lv-mid" style="font-size:15px; font-weight:900; min-width:68px; text-align:center;">-</span>
+        <button type="button" class="round-btn plus" id="btn-insp-inc">＋</button>
+      </div>
+
+      <div class="star-bar" id="insp-star-bar"></div>
+      <div id="insp-extra-actions" style="display:flex; flex-direction:column; gap:5px;"></div>
+    </div>
+
+    <!-- 2. Point Summary -->
+    <div class="card">
+      <div class="card-title">
+        <span>ポイント集計</span>
+        <span id="sp-rem" style="font-size:11px; color:#a7f3d0;"></span>
+      </div>
+      <div class="sp-line">
+        <div>
+          <span class="sp-big" id="sp-used">0</span>
+          <span id="sp-max-txt" style="font-size:11px; color:#cbd5e1;">/ 0</span>
+        </div>
+        <label style="font-size:11px; color:#cbd5e1; display:flex; align-items:center; gap:4px;">
+          予算上限
+          <input type="number" class="sp-input" id="input-budget" min="0" max="999" placeholder="-">
+        </label>
+      </div>
+      <div class="bar-track"><div class="bar-fill" id="sp-bar" style="width:0%"></div></div>
+      <div style="font-size:10.5px; color:#94a3b8; margin-top:5px;" id="lv1-cost-txt"></div>
+      <div class="hint-box" id="job-hint"></div>
+      <div style="margin-top:8px; font-size:11px; font-weight:800; color:#bae6fd;">ブランチ別内訳</div>
+      <div class="branch-list" id="branch-list" style="margin-top:4px;"></div>
+    </div>
+
+    <!-- 3. Status Totals -->
+    <div class="card">
+      <div class="card-title">ステータス合計</div>
+      <div id="stat-totals"></div>
+    </div>
+
+    <!-- 4. Acquired List -->
+    <div class="card">
+      <div class="card-title">
+        <span>取得済みリスト</span>
+        <button type="button" class="btn emerald" id="btn-copy">構成をコピー</button>
+      </div>
+      <div class="acq-list" id="acq-list"></div>
+    </div>
+  </aside>
+</main>
+
+<div id="toast-wrap"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // --- Global Error Visibility ---
+  window.addEventListener('error', function (e) {
+    var bar = document.getElementById('err-bar');
+    if (bar) {
+      bar.style.display = 'block';
+      bar.textContent = 'Error: ' + (e && e.message ? e.message : 'Unknown error');
+    }
+  });
+
+  // --- Safe Storage Wrapper (Sandboxed iframe / Safari safe) ---
+  var STORAGE_KEY = 'ek_skill_sim_v7';
+  var memStore = {};
+  function safeGet(key) {
+    try { return window.localStorage.getItem(key); } catch (e) { return memStore[key] || null; }
+  }
+  function safeSet(key, val) {
+    memStore[key] = val;
+    try { window.localStorage.setItem(key, val); } catch (e) {}
+  }
+
+  var STAT_LABELS = {
+    hp: 'HP', mp: 'MP', atk: '攻撃力', def: '防御力', int: '知力',
+    spi: '精神', dex: '器用', agi: '速さ', defEff: '防御効率', castSpd: '詠唱速度'
+  };
+
+  var STAGE_W = 1000;
+  var STAGE_H = 820;
+  var MAX_HISTORY = 50;
+
+  function mk(id, label, type, x, y, parent, branch, init, opts) {
+    opts = opts || {};
+    var stat = {};
+    var keys = Object.keys(STAT_LABELS);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (opts[k] !== undefined) stat[k] = opts[k];
+    }
+    return {
+      id: id,
+      label: label,
+      type: type, // 'root' | 'stat' | 'skill'
+      x: x,
+      y: y,
+      parents: parent || [],
+      branch: branch,
+      init: init || 0,
+      keyOrb: !!opts.keyOrb,
+      inherit: !!opts.inherit,
+      toggleableMax: !!opts.toggleableMax,
+      stat: Object.keys(stat).length ? stat : null
+    };
+  }
+
+  // --- Exact Data for ALL 6 Jobs (1000x820 stage, root at 500,410) ---
+  var JOBS = [
+    {
+      id: 'drag_saber',
+      name: 'ドラグセイバー',
+      hint: '20ノード（ステ9・スキル11） / 画像状態: 17pt / 全Lv1: 20pt / 全MAX: 64pt',
+      root: { id: 'root', label: 'ドラグセイバー', type: 'root', x: 500, y: 410, parents: [], branch: 'root' },
+      nodes: [
+        mk('ds_dex', '器用+40', 'stat', 360, 340, ['root'], '左上', 1, { dex: 40 }),
+        mk('ds_fcut', 'フレイムカット', 'skill', 230, 260, ['ds_dex'], '左上', 1, { keyOrb: true }),
+        mk('ds_tcut', 'サンダーカット', 'skill', 360, 210, ['ds_dex'], '左上', 1, { keyOrb: true }),
+        mk('ds_mp_l', 'MP+40', 'stat', 160, 165, ['ds_fcut'], '左上', 1, { mp: 40 }),
+        mk('ds_fsab', 'フレイムセイバー', 'skill', 75, 215, ['ds_mp_l'], '左上', 1),
+        mk('ds_mp_u', 'MP+40', 'stat', 275, 105, ['ds_mp_l', 'ds_tcut'], '左上', 1, { mp: 40 }),
+        mk('ds_tsab', 'サンダーセイバー', 'skill', 385, 60, ['ds_mp_u'], '左上', 1),
+        mk('ds_agi', '速さ+40', 'stat', 640, 340, ['root'], '右上', 1, { agi: 40 }),
+        mk('ds_sdance', '剣の舞', 'skill', 765, 265, ['ds_agi'], '右上', 1, { keyOrb: true }),
+        mk('ds_fz', 'フラッシュザミング', 'skill', 915, 210, ['ds_sdance'], '右上', 1),
+        mk('ds_s3', 'ストライクスリー', 'skill', 815, 135, ['ds_fz'], '右上', 1),
+        mk('ds_mdance', '狂剣の舞', 'skill', 705, 95, ['ds_s3'], '右上', 0),
+        mk('ds_hp_u', 'HP+40', 'stat', 500, 510, ['root'], '下', 1, { hp: 40 }),
+        mk('ds_ihp', '[継承]HP+40', 'stat', 360, 575, ['ds_hp_u'], '下', 1, { inherit: true, hp: 40 }),
+        mk('ds_imp', '[継承]MP+40', 'stat', 635, 575, ['ds_hp_u'], '下', 1, { inherit: true, mp: 40 }),
+        mk('ds_idex', '[継承]器用+150', 'stat', 260, 665, ['ds_ihp'], '下', 0, { inherit: true, dex: 150 }),
+        mk('ds_dbl', 'ドラゴンブラッド', 'skill', 385, 705, ['ds_ihp'], '下', 1),
+        mk('ds_bimp', 'ブラッドインパクト', 'skill', 610, 705, ['ds_imp'], '下', 1),
+        mk('ds_hp_r', 'HP+40', 'stat', 725, 660, ['ds_imp'], '下', 1, { hp: 40 }),
+        mk('ds_boath', '血の誓い', 'skill', 500, 770, ['ds_dbl', 'ds_bimp', 'ds_hp_u'], '下', 0)
+      ]
+    },
+    {
+      id: 'fighter',
+      name: 'ファイター',
+      hint: '22ノード / 画像状態: 27pt（※ゲーム画面ヘッダ表記は 26/26。初期スキル1pt分が無料枠の可能性があります）',
+      root: { id: 'root', label: 'ファイター', type: 'root', x: 500, y: 410, parents: [], branch: 'root' },
+      nodes: [
+        mk('ft_mind', '戦士の心得', 'skill', 395, 405, ['root'], '左', 1),
+        mk('ft_catk', 'カウンターアタック', 'skill', 395, 245, ['ft_mind'], '左', 1),
+        mk('ft_ccat', 'クリティカルカウンター', 'skill', 350, 105, ['ft_catk'], '左', 0),
+        mk('ft_cour', '戦う勇気', 'skill', 295, 300, ['ft_mind'], '左', 1),
+        mk('ft_def_u', '防御力+80', 'stat', 175, 245, ['ft_cour'], '左', 1, { def: 80 }),
+        mk('ft_mus', '筋骨隆々', 'skill', 245, 165, ['ft_def_u'], '左', 0),
+        mk('ft_idef', '[継承]防御力+80', 'stat', 175, 355, ['ft_def_u'], '左', 0, { inherit: true, def: 80 }),
+        mk('ft_dsta', '防御のかまえ', 'skill', 390, 525, ['root'], '左下', 1),
+        mk('ft_def_m', '防御力+80', 'stat', 280, 460, ['ft_dsta'], '左下', 0, { def: 80 }),
+        mk('ft_sg', 'シールドガード', 'skill', 295, 600, ['ft_dsta'], '左下', 1),
+        mk('ft_idefe', '[継承]防御効率+8', 'stat', 175, 545, ['ft_sg'], '左下', 0, { inherit: true, defEff: 8 }),
+        mk('ft_def_d', '防御力+80', 'stat', 195, 685, ['ft_sg'], '左下', 0, { def: 80 }),
+        mk('ft_gst', 'ガードスタンス', 'skill', 275, 760, ['ft_def_d'], '左下', 0),
+        mk('ft_metta', '滅多斬り', 'skill', 615, 405, ['root'], '右', 5),
+        mk('ft_atk_d', '攻撃力+40', 'stat', 615, 565, ['ft_metta'], '右', 1, { atk: 40 }),
+        mk('ft_bhell', '血獄撃', 'skill', 725, 495, ['ft_atk_d'], '右', 5),
+        mk('ft_atk_r', '攻撃力+40', 'stat', 830, 405, ['ft_bhell'], '右', 1, { atk: 40 }),
+        mk('ft_prov', '挑発', 'skill', 720, 315, ['ft_metta'], '右', 1),
+        mk('ft_iatk', '[継承]攻撃力+40', 'stat', 615, 245, ['ft_prov'], '右', 1, { inherit: true, atk: 40 }),
+        mk('ft_atk_u', '攻撃力+40', 'stat', 675, 125, ['ft_iatk'], '右', 0, { atk: 40 }),
+        mk('ft_kons', '魂震練気斬', 'skill', 745, 195, ['ft_prov'], '右', 5),
+        mk('ft_nagi', 'なぎ払い', 'skill', 835, 265, ['ft_atk_r', 'ft_prov'], '右', 2)
+      ]
+    },
+    {
+      id: 'magic_knight',
+      name: 'マジックナイト',
+      hint: '22ノード / 画像状態: 4pt（ゲーム画面 2 / 6 と一致）',
+      root: { id: 'root', label: 'マジックナイト', type: 'root', x: 500, y: 410, parents: [], branch: 'root' },
+      nodes: [
+        mk('mk_farr', 'ファイアーアロー', 'skill', 385, 335, ['root'], '左上', 1, { keyOrb: true }),
+        mk('mk_fgd', '炎の守り', 'skill', 275, 275, ['mk_farr'], '左上', 0),
+        mk('mk_atk', '攻撃力+40', 'stat', 175, 335, ['mk_fgd'], '左上', 0, { atk: 40 }),
+        mk('mk_int_l', '知力+40', 'stat', 175, 205, ['mk_fgd'], '左上', 0, { int: 40 }),
+        mk('mk_mwav', 'マジックウェイブ', 'skill', 245, 120, ['mk_int_l'], '左上', 0, { keyOrb: true }),
+        mk('mk_ihp', '[継承]HP+300', 'stat', 345, 75, ['mk_mwav'], '左上', 0, { inherit: true, hp: 300 }),
+        mk('mk_mp', 'MP+40', 'stat', 615, 335, ['root'], '右上', 1, { mp: 40 }),
+        mk('mk_tarr', 'サンダーアロー', 'skill', 725, 265, ['mk_mp'], '右上', 1, { keyOrb: true }),
+        mk('mk_wgd', '風の守り', 'skill', 835, 315, ['mk_tarr'], '右上', 0),
+        mk('mk_msrg', 'マジックサージ', 'skill', 755, 155, ['mk_tarr', 'mk_wgd'], '右上', 0),
+        mk('mk_imp', '[継承]MP+40', 'stat', 675, 95, ['mk_msrg'], '右上', 0, { inherit: true, mp: 40 }),
+        mk('mk_mthr', 'マジックスラスト', 'skill', 585, 55, ['mk_imp'], '右上', 0),
+        mk('mk_mbck', 'マジカルバックラー', 'skill', 385, 495, ['root'], '左下', 0),
+        mk('mk_def', '防御力+80', 'stat', 275, 565, ['mk_mbck'], '左下', 0, { def: 80 }),
+        mk('mk_idef', '[継承]防御力+80', 'stat', 170, 510, ['mk_def'], '左下', 0, { inherit: true, def: 80 }),
+        mk('mk_caur', 'コンシュームオーラ', 'skill', 245, 675, ['mk_idef'], '左下', 0),
+        mk('mk_egd', '大地の守り', 'skill', 335, 745, ['mk_caur'], '左下', 0),
+        mk('mk_hp', 'HP+40', 'stat', 620, 495, ['root'], '右下', 1, { hp: 40 }),
+        mk('mk_tvsn', 'トリックビジョン', 'skill', 725, 555, ['mk_hp'], '右下', 0),
+        mk('mk_frar', 'フロストアロー', 'skill', 835, 510, ['mk_hp'], '右下', 0, { keyOrb: true }),
+        mk('mk_wtgd', '水の守り', 'skill', 745, 675, ['mk_frar'], '右下', 0),
+        mk('mk_int_r', '知力+40', 'stat', 655, 745, ['mk_wtgd'], '右下', 0, { int: 40 })
+      ]
+    },
+    {
+      id: 'guardian',
+      name: 'ガーディアン',
+      hint: '24ノード / 画像状態: 16pt（ゲーム画面 11 / 27 と一致）',
+      root: { id: 'root', label: 'ガーディアン', type: 'root', x: 500, y: 410, parents: [], branch: 'root' },
+      nodes: [
+        mk('gd_hp_u', 'HP+40', 'stat', 500, 265, ['root'], '上', 1, { hp: 40 }),
+        mk('gd_roar', '咆哮', 'skill', 500, 125, ['gd_hp_u'], '上', 1, { keyOrb: true }),
+        mk('gd_howl', '猛き雄叫び', 'skill', 400, 180, ['gd_roar'], '上', 0),
+        mk('gd_shrk', '戦慄の叫び', 'skill', 280, 180, ['gd_roar'], '上', 5),
+        mk('gd_sub', '身代わり', 'skill', 280, 285, ['gd_shrk'], '上', 0),
+        mk('gd_kiai', '気合防御', 'skill', 280, 390, ['gd_sub'], '上', 0, { keyOrb: true }),
+        mk('gd_gcnt', 'ガードカウンター', 'skill', 810, 180, ['gd_roar'], '上', 1),
+        mk('gd_hcnt', 'ヘヴィーカウンター', 'skill', 810, 285, ['gd_gcnt'], '上', 1),
+        mk('gd_hp_r', 'HP+40', 'stat', 615, 450, ['root'], '右', 0, { hp: 40 }),
+        mk('gd_issh', '一心盾', 'skill', 730, 515, ['gd_hp_r'], '右', 0),
+        mk('gd_idef', '[継承]防御力+80', 'stat', 845, 470, ['gd_issh'], '右', 0, { inherit: true, def: 80 }),
+        mk('gd_ihp', '[継承]HP+40', 'stat', 845, 580, ['gd_idef'], '右', 0, { inherit: true, hp: 40 }),
+        mk('gd_hp_dr', 'HP+40', 'stat', 755, 655, ['gd_ihp'], '右', 0, { hp: 40 }),
+        mk('gd_chrg', '突撃', 'skill', 500, 525, ['root'], '下', 1, { keyOrb: true }),
+        mk('gd_lnd', 'ランサーニードル', 'skill', 500, 640, ['gd_chrg'], '下', 1),
+        mk('gd_shtt', '衝点突', 'skill', 500, 765, ['gd_lnd'], '下', 5),
+        mk('gd_pile', 'パイルスラスト', 'skill', 595, 715, ['gd_lnd'], '下', 0),
+        mk('gd_ihp3', '[継承]HP+300', 'stat', 425, 710, ['gd_lnd'], '下', 0, { inherit: true, hp: 300 }),
+        mk('gd_tpp', '鉄壁のかまえ', 'skill', 385, 450, ['root'], '左', 0),
+        mk('gd_def_ul', '防御力+80', 'stat', 275, 500, ['gd_tpp'], '左', 0, { def: 80 }),
+        mk('gd_wall', '城壁の陣', 'skill', 275, 600, ['gd_def_ul'], '左', 0, { keyOrb: true }),
+        mk('gd_def_l', '防御力+80', 'stat', 180, 550, ['gd_wall'], '左', 0, { def: 80 }),
+        mk('gd_def_dl', '防御力+80', 'stat', 330, 675, ['gd_wall'], '左', 0, { def: 80 }),
+        mk('gd_gwal', '大城壁の陣', 'skill', 345, 765, ['gd_def_dl'], '左', 0)
+      ]
+    },
+    {
+      id: 'wizard',
+      name: 'ウィザード',
+      hint: '28ノード / 画像状態: 全Lv1 = 28pt（クリスタルクラッシュは詳細パネルで1pt固定⇄Lv5切替可）',
+      root: { id: 'root', label: 'ウィザード', type: 'root', x: 500, y: 410, parents: [], branch: 'root' },
+      nodes: [
+        mk('wz_fire', 'ファイア', 'skill', 500, 305, ['root'], '上', 1, { keyOrb: true }),
+        mk('wz_thdr', 'サンダー', 'skill', 500, 190, ['wz_fire'], '上', 1, { keyOrb: true }),
+        mk('wz_frst', 'フロスト', 'skill', 500, 65, ['wz_thdr'], '上', 1, { keyOrb: true }),
+        mk('wz_fblt', 'ファイアボルト', 'skill', 405, 105, ['wz_frst'], '左上', 1, { keyOrb: true }),
+        mk('wz_tblt', 'サンダーブラスト', 'skill', 315, 155, ['wz_fblt'], '左上', 1, { keyOrb: true }),
+        mk('wz_fstr', 'フロストストライク', 'skill', 230, 215, ['wz_tblt'], '左上', 1, { keyOrb: true }),
+        mk('wz_bliz', 'ブリザード', 'skill', 155, 280, ['wz_fstr'], '左上', 1),
+        mk('wz_expl', 'エクスプロージョン', 'skill', 155, 380, ['wz_bliz'], '左上', 1),
+        mk('wz_tstm', 'サンダーストーム', 'skill', 155, 475, ['wz_expl'], '左上', 1),
+        mk('wz_arch', 'アーケインチャージ', 'skill', 655, 155, ['wz_frst'], '右上', 1),
+        mk('wz_icsp', '[継承]詠唱速度+2', 'stat', 765, 190, ['wz_arch'], '右上', 1, { inherit: true, castSpd: 2 }),
+        mk('wz_int_ur', '知力+40', 'stat', 855, 245, ['wz_icsp'], '右上', 1, { int: 40 }),
+        mk('wz_mp_r', 'MP+40', 'stat', 855, 340, ['wz_int_ur'], '右上', 1, { mp: 40 }),
+        mk('wz_glgt', '導きの光', 'skill', 855, 435, ['wz_mp_r'], '右上', 1, { keyOrb: true }),
+        mk('wz_int_dr', '知力+40', 'stat', 855, 525, ['wz_glgt'], '右上', 1, { int: 40 }),
+        mk('wz_mshd', 'マジックシールド', 'skill', 855, 615, ['wz_int_dr', 'wz_mp_mr'], '右上', 1),
+        mk('wz_mind', '術士の心得', 'skill', 635, 465, ['root'], '右下', 1),
+        mk('wz_mp_mr', 'MP+40', 'stat', 745, 525, ['wz_mind'], '右下', 1, { mp: 40 }),
+        mk('wz_ccrs', 'クリスタルクラッシュ', 'skill', 500, 525, ['root'], '下', 1, { toggleableMax: true }),
+        mk('wz_psn', 'ポイズン', 'skill', 365, 465, ['root'], '左下', 1),
+        mk('wz_mp_ll', 'MP+40', 'stat', 255, 525, ['wz_psn'], '左下', 1, { mp: 40 }),
+        mk('wz_frz', 'フリーズ', 'skill', 155, 595, ['wz_mp_ll'], '左下', 1),
+        mk('wz_imp', '[継承]MP+40', 'stat', 245, 650, ['wz_frz'], '左下', 1, { inherit: true, mp: 40 }),
+        mk('wz_ldsp', 'レッサーディスペル', 'skill', 325, 695, ['wz_imp'], '左下', 1),
+        mk('wz_int_ll', '知力+40', 'stat', 405, 740, ['wz_ldsp'], '左下', 1, { int: 40 }),
+        mk('wz_iint', '[継承]知力+40', 'stat', 500, 770, ['wz_int_ll', 'wz_dsp'], '下', 1, { inherit: true, int: 40 }),
+        mk('wz_dsp', 'ディスペル', 'skill', 595, 730, ['wz_iint'], '右下', 1),
+        mk('wz_tbd', '[継承]名称要確認', 'stat', 685, 690, ['wz_dsp'], '右下', 1, { inherit: true })
+      ]
+    },
+    {
+      id: 'warlock',
+      name: 'ウォーロック',
+      hint: '25ノード / 画像状態: 全Lv1 = 25pt（ポイズンフォビアは詳細パネルで1pt固定⇄Lv5切替可）',
+      root: { id: 'root', label: 'ウォーロック', type: 'root', x: 500, y: 410, parents: [], branch: 'root' },
+      nodes: [
+        mk('wl_mp_u', 'MP+40', 'stat', 500, 295, ['root'], '上', 1, { mp: 40 }),
+        mk('wl_ibth', 'アイスブレス', 'skill', 500, 190, ['wl_mp_u'], '上', 1, { keyOrb: true }),
+        mk('wl_ibls', 'アイスブレイズ', 'skill', 425, 115, ['wl_ibth'], '上', 1, { keyOrb: true }),
+        mk('wl_imp', '[継承]MP+40', 'stat', 500, 60, ['wl_ibth'], '上', 1, { inherit: true, mp: 40 }),
+        mk('wl_tbrk', 'サンダーブレイク', 'skill', 585, 115, ['wl_ibth'], '上', 1, { keyOrb: true }),
+        mk('wl_int_ul', '知力+40', 'stat', 380, 340, ['root'], '左上', 1, { int: 40 }),
+        mk('wl_dgsp', '闇の福音', 'skill', 275, 275, ['wl_int_ul'], '左上', 1),
+        mk('wl_rrobe', '死神の衣', 'skill', 275, 175, ['wl_dgsp'], '左上', 1),
+        mk('wl_int_l', '知力+40', 'stat', 155, 245, ['wl_dgsp'], '左上', 1, { int: 40 }),
+        mk('wl_iint', '[継承]知力+40', 'stat', 155, 345, ['wl_dgsp'], '左上', 1, { inherit: true, int: 40 }),
+        mk('wl_drn', 'ドレイン', 'skill', 625, 340, ['root'], '右上', 1, { keyOrb: true }),
+        mk('wl_mdrn', 'メガドレイン', 'skill', 735, 275, ['wl_drn'], '右上', 1, { keyOrb: true }),
+        mk('wl_ihp', '[継承]HP+40', 'stat', 735, 175, ['wl_mdrn'], '右上', 1, { inherit: true, hp: 40 }),
+        mk('wl_gdrn', 'ギガドレイン', 'skill', 855, 235, ['wl_mdrn'], '右上', 1, { keyOrb: true }),
+        mk('wl_ispi', '[継承]精神+40', 'stat', 855, 340, ['wl_mdrn'], '右上', 1, { inherit: true, spi: 40 }),
+        mk('wl_spi', '精神+40', 'stat', 380, 490, ['root'], '左下', 1, { spi: 40 }),
+        mk('wl_abrk', 'アーマーブレイク', 'skill', 265, 565, ['wl_spi'], '左下', 1, { keyOrb: true }),
+        mk('wl_dfal', 'ドリームフォール', 'skill', 225, 665, ['wl_abrk'], '左下', 1),
+        mk('wl_pphb', 'ポイズンフォビア', 'skill', 635, 490, ['root'], '右下', 1, { toggleableMax: true }),
+        mk('wl_hp_dr', 'HP+40', 'stat', 755, 550, ['wl_pphb'], '右下', 1, { hp: 40 }),
+        mk('wl_bcat', '黒猫の呪い', 'skill', 855, 490, ['wl_hp_dr'], '右下', 1),
+        mk('wl_slm', '粘つくスライム酸', 'skill', 775, 665, ['wl_hp_dr'], '右下', 1),
+        mk('wl_mp_d', 'MP+40', 'stat', 500, 670, ['wl_dfal', 'wl_hp_dr'], '下合流', 1, { mp: 40 }),
+        mk('wl_sbrk', 'ソードブレイク', 'skill', 400, 760, ['wl_dfal', 'wl_mp_d'], '下合流', 1, { keyOrb: true }),
+        mk('wl_barm', 'ブレイクアームズ', 'skill', 600, 760, ['wl_sbrk', 'wl_slm'], '下合流', 1)
+      ]
+    }
+  ];
+
+  var jobMap = {};
+  for (var ji = 0; ji < JOBS.length; ji++) {
+    jobMap[JOBS[ji].id] = JOBS[ji];
+  }
+
+  // --- App State ---
+  var activeJobId = 'warlock';
+  var mode = 'add'; // 'add' | 'sub'
+  var zoom = 1;
+  var stateByJob = {};
+  var lpTimer = null;
+  var lpFired = false;
+  var lpStartX = 0;
+  var lpStartY = 0;
+
+  function getMaxLv(js, node) {
+    if (node.type === 'root') return 0;
+    if (node.type === 'stat') return 1;
+    if (node.toggleableMax) {
+      return js.toggleMax[node.id] === 1 ? 1 : 5;
+    }
+    return 5;
+  }
+
+  function makeDefaultJobState(job) {
+    var levels = {};
+    var toggleMax = {};
+    for (var i = 0; i < job.nodes.length; i++) {
+      var n = job.nodes[i];
+      levels[n.id] = n.init;
+      if (n.toggleableMax) toggleMax[n.id] = 5;
+    }
+    return {
+      levels: levels,
+      names: {},
+      toggleMax: toggleMax,
+      history: [],
+      budget: '',
+      selectedId: job.nodes[0] ? job.nodes[0].id : 'root'
+    };
+  }
+
+  function sanitizeLevels(job, js, src) {
+    if (!src || typeof src !== 'object') return;
+    for (var i = 0; i < job.nodes.length; i++) {
+      var n = job.nodes[i];
+      var v = src[n.id];
+      if (typeof v === 'number' && isFinite(v)) {
+        var mx = getMaxLv(js, n);
+        js.levels[n.id] = Math.max(0, Math.min(mx, Math.floor(v)));
+      }
+    }
+  }
+
+  function loadState() {
+    for (var i = 0; i < JOBS.length; i++) {
+      var j = JOBS[i];
+      stateByJob[j.id] = makeDefaultJobState(j);
+    }
+    var raw = safeGet(STORAGE_KEY) || safeGet('ek_skill_sim_v6') || safeGet('ek_skill_sim_v5');
+    if (!raw) return;
+    try {
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return;
+      if (parsed.activeJobId && jobMap[parsed.activeJobId]) {
+        activeJobId = parsed.activeJobId;
+      }
+      if (parsed.jobs && typeof parsed.jobs === 'object') {
+        for (var k = 0; k < JOBS.length; k++) {
+          var job = JOBS[k];
+          var sj = parsed.jobs[job.id];
+          if (!sj || typeof sj !== 'object') continue;
+          var js = stateByJob[job.id];
+          if (sj.toggleMax && typeof sj.toggleMax === 'object') {
+            for (var tid in sj.toggleMax) {
+              if (sj.toggleMax[tid] === 1 || sj.toggleMax[tid] === 5) {
+                js.toggleMax[tid] = sj.toggleMax[tid];
+              }
+            }
+          }
+          if (sj.crystalMaxLv === 1 || sj.crystalMaxLv === 5) js.toggleMax.wz_ccrs = sj.crystalMaxLv;
+          if (sj.poisonPhobiaMaxLv === 1 || sj.poisonPhobiaMaxLv === 5) js.toggleMax.wl_pphb = sj.poisonPhobiaMaxLv;
+          sanitizeLevels(job, js, sj.levels);
+          if (sj.names && typeof sj.names === 'object') {
+            for (var nid in sj.names) {
+              if (typeof sj.names[nid] === 'string' && sj.names[nid].trim()) {
+                js.names[nid] = sj.names[nid].trim().slice(0, 28);
+              }
+            }
+          }
+          if (sj.budget !== undefined && sj.budget !== '') {
+            var bNum = Number(sj.budget);
+            if (isFinite(bNum) && bNum >= 0 && bNum <= 999) js.budget = String(Math.floor(bNum));
+          }
+          if (typeof sj.selectedId === 'string') {
+            js.selectedId = sj.selectedId;
+          }
+        }
+      }
+    } catch (e) {
+      // Corrupted storage ignored safely
+    }
+  }
+
+  function saveState() {
+    var payload = { activeJobId: activeJobId, jobs: {} };
+    for (var i = 0; i < JOBS.length; i++) {
+      var id = JOBS[i].id;
+      var js = stateByJob[id];
+      payload.jobs[id] = {
+        levels: js.levels,
+        names: js.names,
+        toggleMax: js.toggleMax,
+        budget: js.budget,
+        selectedId: js.selectedId
+      };
+    }
+    try { safeSet(STORAGE_KEY, JSON.stringify(payload)); } catch (e) {}
+  }
+
+  function curJob() { return jobMap[activeJobId]; }
+  function curJS() { return stateByJob[activeJobId]; }
+
+  function getNodeMap(job) {
+    var m = { root: job.root };
+    for (var i = 0; i < job.nodes.length; i++) m[job.nodes[i].id] = job.nodes[i];
+    return m;
+  }
+
+  function getChildrenMap(job) {
+    var m = { root: [] };
+    for (var i = 0; i < job.nodes.length; i++) m[job.nodes[i].id] = [];
+    for (var j = 0; j < job.nodes.length; j++) {
+      var n = job.nodes[j];
+      for (var p = 0; p < n.parents.length; p++) {
+        var pid = n.parents[p];
+        if (m[pid]) m[pid].push(n.id);
+      }
+    }
+    return m;
+  }
+
+  function getName(job, js, id) {
+    if (id === 'root') return job.root.label;
+    if (js.names[id]) return js.names[id];
+    var nm = getNodeMap(job);
+    return nm[id] ? nm[id].label : id;
+  }
+
+  function getTotalSP(job, js) {
+    var sum = 0;
+    for (var i = 0; i < job.nodes.length; i++) sum += js.levels[job.nodes[i].id] || 0;
+    return sum;
+  }
+
+  function getMaxSP(job, js) {
+    var sum = 0;
+    for (var i = 0; i < job.nodes.length; i++) sum += getMaxLv(js, job.nodes[i]);
+    return sum;
+  }
+
+  // OR prerequisite check
+  function isUnlocked(job, levels, nodeId) {
+    if (nodeId === 'root') return true;
+    var node = getNodeMap(job)[nodeId];
+    if (!node || !node.parents.length) return true;
+    for (var i = 0; i < node.parents.length; i++) {
+      var pid = node.parents[i];
+      if (pid === 'root' || (levels[pid] || 0) >= 1) return true;
+    }
+    return false;
+  }
+
+  function getSoleDependents(job, levels, nodeId) {
+    var cm = getChildrenMap(job);
+    var nm = getNodeMap(job);
+    var kids = cm[nodeId] || [];
+    var blockers = [];
+    for (var i = 0; i < kids.length; i++) {
+      var cid = kids[i];
+      if ((levels[cid] || 0) <= 0) continue;
+      var child = nm[cid];
+      var hasOther = false;
+      for (var p = 0; p < child.parents.length; p++) {
+        var pid = child.parents[p];
+        if (pid !== nodeId && (pid === 'root' || (levels[pid] || 0) >= 1)) {
+          hasOther = true;
+          break;
+        }
+      }
+      if (!hasOther) blockers.push(cid);
+    }
+    return blockers;
+  }
+
+  // Cycle-safe BFS shortest path to unlock targetId
+  function findShortestPath(job, levels, targetId) {
+    var nm = getNodeMap(job);
+    var queue = [[targetId]];
+    var best = null;
+    while (queue.length) {
+      var path = queue.shift();
+      var head = path[0];
+      if (head === 'root' || (levels[head] || 0) >= 1) {
+        best = path.slice(1);
+        break;
+      }
+      if (isUnlocked(job, levels, head)) {
+        best = path;
+        break;
+      }
+      var node = nm[head];
+      if (!node) continue;
+      for (var i = 0; i < node.parents.length; i++) {
+        var pid = node.parents[i];
+        if (path.indexOf(pid) === -1) {
+          queue.push([pid].concat(path));
+        }
+      }
+    }
+    return best || [targetId];
+  }
+
+  function pushHistory(js) {
+    var snap = {};
+    for (var k in js.levels) snap[k] = js.levels[k];
+    js.history.push(snap);
+    if (js.history.length > MAX_HISTORY) js.history.shift();
+  }
+
+  function undo() {
+    var js = curJS();
+    if (!js.history.length) return;
+    js.levels = js.history.pop();
+    saveState();
+    renderAll();
+    toast('直前の操作を元に戻しました', 'info');
+  }
+
+  function esc(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function toast(msg, type, actionLabel, actionFn) {
+    var wrap = document.getElementById('toast-wrap');
+    if (!wrap) return;
+    var el = document.createElement('div');
+    el.className = 'toast' + (type === 'warn' ? ' warn' : type === 'ok' ? ' ok' : '');
+    var txt = document.createElement('span');
+    txt.textContent = msg;
+    el.appendChild(txt);
+    if (actionLabel && actionFn) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn danger';
+      b.textContent = actionLabel;
+      b.addEventListener('click', function () {
+        actionFn();
+        if (el.parentNode) el.parentNode.removeChild(el);
+      });
+      el.appendChild(b);
+    }
+    wrap.appendChild(el);
+    setTimeout(function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }, actionFn ? 4500 : 2300);
+  }
+
+  // Cascade clear safely using visited set
+  function clearWithDependents(nodeId) {
+    var job = curJob();
+    var js = curJS();
+    if ((js.levels[nodeId] || 0) <= 0) return;
+    pushHistory(js);
+    js.levels[nodeId] = 0;
+    var visited = {};
+    visited[nodeId] = true;
+    var removed = 0;
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (var i = 0; i < job.nodes.length; i++) {
+        var n = job.nodes[i];
+        if (!visited[n.id] && (js.levels[n.id] || 0) > 0 && !isUnlocked(job, js.levels, n.id)) {
+          js.levels[n.id] = 0;
+          visited[n.id] = true;
+          removed++;
+          changed = true;
+        }
+      }
+    }
+    saveState();
+    renderAll();
+    toast(removed ? ('「' + getName(job, js, nodeId) + '」と派生(' + removed + '件)を解除しました') : ('「' + getName(job, js, nodeId) + '」を解除しました'), 'ok');
+  }
+
+  function incNode(nodeId) {
+    var job = curJob();
+    var js = curJS();
+    var node = getNodeMap(job)[nodeId];
+    if (!node || node.type === 'root') return;
+    if (!isUnlocked(job, js.levels, nodeId)) {
+      var names = [];
+      for (var i = 0; i < node.parents.length; i++) names.push(getName(job, js, node.parents[i]));
+      toast('先に「' + names.join(' または ') + '」を習得してください', 'warn');
+      return;
+    }
+    var mx = getMaxLv(js, node);
+    var cur = js.levels[nodeId] || 0;
+    if (cur >= mx) return;
+    pushHistory(js);
+    js.levels[nodeId] = cur + 1;
+    saveState();
+    renderAll();
+  }
+
+  function decNode(nodeId) {
+    var job = curJob();
+    var js = curJS();
+    var node = getNodeMap(job)[nodeId];
+    if (!node || node.type === 'root') return;
+    var cur = js.levels[nodeId] || 0;
+    if (cur <= 0) return;
+
+    // Crucial rule: Lv5 -> Lv4 -> Lv3 -> Lv2 -> Lv1 is ALWAYS allowed!
+    if (cur >= 2) {
+      pushHistory(js);
+      js.levels[nodeId] = cur - 1;
+      saveState();
+      renderAll();
+      return;
+    }
+
+    // Only block Lv1 -> Lv0 if any learned child loses its sole parent
+    var blockers = getSoleDependents(job, js.levels, nodeId);
+    if (blockers.length) {
+      var bNames = [];
+      for (var i = 0; i < blockers.length; i++) bNames.push(getName(job, js, blockers[i]));
+      toast('「' + bNames.join('、') + '」が依存しているため解除できません', 'warn', '派生ごと解除', function () {
+        clearWithDependents(nodeId);
+      });
+      return;
+    }
+
+    pushHistory(js);
+    js.levels[nodeId] = 0;
+    saveState();
+    renderAll();
+  }
+
+  function setNodeLv(nodeId, targetLv) {
+    var job = curJob();
+    var js = curJS();
+    var node = getNodeMap(job)[nodeId];
+    if (!node || node.type === 'root') return;
+    var mx = getMaxLv(js, node);
+    var next = Math.max(0, Math.min(mx, targetLv));
+    var cur = js.levels[nodeId] || 0;
+    if (next === cur) return;
+    if (next > 0 && !isUnlocked(job, js.levels, nodeId)) {
+      toast('先に前提スキルを習得してください', 'warn');
+      return;
+    }
+    if (next === 0) {
+      var blockers = getSoleDependents(job, js.levels, nodeId);
+      if (blockers.length) {
+        var bNames = [];
+        for (var i = 0; i < blockers.length; i++) bNames.push(getName(job, js, blockers[i]));
+        toast('「' + bNames.join('、') + '」が依存しているため0にできません', 'warn', '派生ごと解除', function () {
+          clearWithDependents(nodeId);
+        });
+        return;
+      }
+    }
+    pushHistory(js);
+    js.levels[nodeId] = next;
+    saveState();
+    renderAll();
+  }
+
+  // --- Compact Programmatic SVG Emblem Generator ---
+  function makeEmblemSVG(node, jobId) {
+    if (node.type === 'root') {
+      var shieldColor = {
+        drag_saber: '#2563eb', fighter: '#dc2626', magic_knight: '#0284c7',
+        guardian: '#ea580c', wizard: '#16a34a', warlock: '#7e22ce'
+      }[jobId] || '#2563eb';
+      return '<svg viewBox="0 0 64 64" width="100%" height="100%">'
+        + '<path d="M32 5 L54 13 V32 C54 46 43 56 32 60 C21 56 10 46 10 32 V13 Z" fill="' + shieldColor + '" stroke="#fde047" stroke-width="3"/>'
+        + '<path d="M32 11 L48 17 V31 C48 42 40 50 32 53 C24 50 16 42 16 31 V17 Z" fill="#0f172a" fill-opacity="0.4" stroke="#e0f2fe" stroke-width="1.2"/>'
+        + '<path d="M20 43 L44 19" stroke="#f8fafc" stroke-width="3.6" stroke-linecap="round"/>'
+        + '<circle cx="44" cy="19" r="3.5" fill="#fde047"/>'
+        + '</svg>';
+    }
+
+    var ring = node.type === 'stat' ? (node.inherit ? '#fbcfe8' : '#fef08a') : '#eab308';
+    var bg = '#1e293b';
+    var sym = '✦';
+    var txtCol = '#f8fafc';
+
+    if (node.type === 'stat') {
+      bg = node.inherit ? '#9f1239' : '#b45309';
+      sym = node.inherit ? '◆' : '●';
+      txtCol = node.inherit ? '#ffe4e6' : '#fef08a';
+    } else {
+      var l = node.label;
+      if (/フレイム|ファイア|エクスプロージョン|炎|血|クリスタル/.test(l)) { bg = '#7c2d12'; sym = '🔥'; }
+      else if (/サンダー|雷/.test(l)) { bg = '#1e3a8a'; sym = '⚡'; }
+      else if (/フロスト|ブリザード|フリーズ|アイス|水|氷/.test(l)) { bg = '#075985'; sym = '❄'; }
+      else if (/風/.test(l)) { bg = '#065f46'; sym = '🌀'; }
+      else if (/盾|ガード|防御|守り|城壁|鉄壁|バックラー|身代わり|シールド/.test(l)) { bg = '#312e81'; sym = '🛡'; }
+      else if (/ポイズン|スライム/.test(l)) { bg = '#14532d'; sym = '☠'; }
+      else if (/ドレイン/.test(l)) { bg = '#701a75'; sym = '◉'; }
+      else if (/闇|死神|黒猫|ドリーム/.test(l)) { bg = '#3b0764'; sym = '☾'; }
+      else if (/咆哮|叫び|雄叫び|挑発/.test(l)) { bg = '#9a3412'; sym = '◎'; }
+      else { bg = '#334155'; sym = '⚔'; }
+    }
+
+    return '<svg viewBox="0 0 48 48" width="100%" height="100%">'
+      + '<circle cx="24" cy="24" r="21" fill="' + bg + '" stroke="' + ring + '" stroke-width="3"/>'
+      + '<circle cx="24" cy="24" r="17.5" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="1"/>'
+      + '<text x="24" y="29.5" text-anchor="middle" font-size="18" fill="' + txtCol + '">' + sym + '</text>'
+      + '</svg>';
+  }
+
+  // --- Zoom & Fit ---
+  function applyZoom() {
+    var sizer = document.getElementById('tree-sizer');
+    var stage = document.getElementById('tree-stage');
+    sizer.style.width = Math.round(STAGE_W * zoom) + 'px';
+    sizer.style.height = Math.round(STAGE_H * zoom) + 'px';
+    stage.style.transform = 'scale(' + zoom + ')';
+    document.getElementById('zoom-val').textContent = Math.round(zoom * 100) + '%';
+  }
+
+  function fitView() {
+    var sc = document.getElementById('tree-scroll');
+    if (!sc) return;
+    var w = sc.clientWidth - 16;
+    var h = sc.clientHeight - 16;
+    if (w <= 0 || h <= 0) return;
+    zoom = Math.max(0.32, Math.min(1.15, Math.min(w / STAGE_W, h / STAGE_H)));
+    applyZoom();
+  }
+
+  // --- Render Functions ---
+  function renderTabs() {
+    var wrap = document.getElementById('job-tabs');
+    wrap.innerHTML = '';
+    for (var i = 0; i < JOBS.length; i++) {
+      (function (job) {
+        var js = stateByJob[job.id];
+        var used = getTotalSP(job, js);
+        var mx = getMaxSP(job, js);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'job-tab' + (job.id === activeJobId ? ' active' : '');
+        btn.innerHTML = '<span>' + esc(job.name) + '</span><span class="tab-badge">' + used + '/' + mx + '</span>';
+        btn.addEventListener('click', function () {
+          activeJobId = job.id;
+          saveState();
+          renderAll();
+          fitView();
+        });
+        wrap.appendChild(btn);
+      })(JOBS[i]);
+    }
+  }
+
+  function renderTree() {
+    var job = curJob();
+    var js = curJS();
+    var nm = getNodeMap(job);
+    document.getElementById('stage-title').textContent = job.name;
+
+    // Edges
+    var svg = document.getElementById('edges-svg');
+    var edgeHtml = '';
+    for (var i = 0; i < job.nodes.length; i++) {
+      var n = job.nodes[i];
+      var cOn = (js.levels[n.id] || 0) >= 1;
+      for (var p = 0; p < n.parents.length; p++) {
+        var pid = n.parents[p];
+        var par = nm[pid];
+        if (!par) continue;
+        var pOn = pid === 'root' || (js.levels[pid] || 0) >= 1;
+        if (pOn && cOn) {
+          edgeHtml += '<line x1="' + par.x + '" y1="' + par.y + '" x2="' + n.x + '" y2="' + n.y + '" stroke="#38bdf8" stroke-width="6.5" stroke-opacity="0.45" stroke-linecap="round"/>';
+          edgeHtml += '<line x1="' + par.x + '" y1="' + par.y + '" x2="' + n.x + '" y2="' + n.y + '" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>';
+        } else if (pOn) {
+          edgeHtml += '<line x1="' + par.x + '" y1="' + par.y + '" x2="' + n.x + '" y2="' + n.y + '" stroke="#34d399" stroke-width="2.2" stroke-opacity="0.82" stroke-linecap="round"/>';
+        } else {
+          edgeHtml += '<line x1="' + par.x + '" y1="' + par.y + '" x2="' + n.x + '" y2="' + n.y + '" stroke="#475569" stroke-width="1.6" stroke-opacity="0.55" stroke-linecap="round"/>';
+        }
+      }
+    }
+    svg.innerHTML = edgeHtml;
+
+    // Nodes
+    var layer = document.getElementById('nodes-layer');
+    layer.innerHTML = '';
+    var all = [job.root].concat(job.nodes);
+    for (var j = 0; j < all.length; j++) {
+      (function (node) {
+        var isRoot = node.type === 'root';
+        var mx = isRoot ? 0 : getMaxLv(js, node);
+        var lv = isRoot ? 1 : (js.levels[node.id] || 0);
+        var unlocked = isRoot || isUnlocked(job, js.levels, node.id);
+        var learned = isRoot || lv >= 1;
+        var isMax = node.type === 'skill' && mx === 5 && lv === 5;
+        var name = getName(job, js, node.id);
+
+        var el = document.createElement('div');
+        el.className = 'node type-' + node.type
+          + (isRoot ? ' is-root' : '')
+          + (learned ? ' learned' : '')
+          + (unlocked && !learned ? ' learnable' : '')
+          + (!unlocked ? ' locked' : '')
+          + (isMax ? ' is-max' : '')
+          + (js.selectedId === node.id ? ' selected' : '');
+        el.style.left = node.x + 'px';
+        el.style.top = node.y + 'px';
+
+        var badge = '';
+        if (node.keyOrb) {
+          badge = '<svg class="corner-badge" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8" fill="#f59e0b" stroke="#fef08a" stroke-width="1.8"/></svg>';
+        } else if (node.inherit) {
+          badge = '<svg class="corner-badge" viewBox="0 0 20 20"><polygon points="10,2 18,9 10,18 2,9" fill="#f472b6" stroke="#fce7f3" stroke-width="1.5"/></svg>';
+        }
+
+        var starsWrap = null;
+        if (node.type === 'skill' && mx === 5) {
+          starsWrap = document.createElement('div');
+          starsWrap.className = 'stars-row';
+          var filled = lv >= 2 ? lv - 1 : 0;
+          for (var s = 1; s <= 4; s++) {
+            (function (starIdx) {
+              var sb = document.createElement('button');
+              sb.type = 'button';
+              sb.className = 'star-btn' + (lv === 0 ? '' : (starIdx <= filled ? ' gold' : ' dark'));
+              sb.textContent = '★';
+              sb.title = '★' + starIdx + ' (Lv' + (starIdx + 1) + ')';
+              sb.addEventListener('click', function (e) {
+                e.stopPropagation();
+                js.selectedId = node.id;
+                var cur = js.levels[node.id] || 0;
+                // Clicking currently active highest star steps down by 1
+                var target = (cur === starIdx + 1) ? starIdx : (starIdx + 1);
+                setNodeLv(node.id, target);
+              });
+              starsWrap.appendChild(sb);
+            })(s);
+          }
+        }
+
+        var plateText = name;
+        if (node.type === 'skill' && mx === 5) {
+          plateText = lv === 0 ? name : (lv === 5 ? (name + ' MAX') : (name + ' Lv' + lv));
+        }
+
+        el.innerHTML = '<div class="node-halo"></div>'
+          + '<div class="node-icon">' + badge + makeEmblemSVG(node, job.id) + '</div>';
+        if (starsWrap) el.appendChild(starsWrap);
+        var lbl = document.createElement('div');
+        lbl.className = 'node-label';
+        lbl.textContent = plateText;
+        el.appendChild(lbl);
+
+        // Long-press decrement (500ms, cancels on move > 8px)
+        el.addEventListener('touchstart', function (e) {
+          if (isRoot || (e.target && e.target.closest && e.target.closest('.star-btn'))) return;
+          lpFired = false;
+          if (e.touches && e.touches[0]) {
+            lpStartX = e.touches[0].clientX;
+            lpStartY = e.touches[0].clientY;
+          }
+          clearTimeout(lpTimer);
+          lpTimer = setTimeout(function () {
+            lpFired = true;
+            js.selectedId = node.id;
+            decNode(node.id);
+          }, 500);
+        }, { passive: true });
+        el.addEventListener('touchmove', function (e) {
+          if (!lpTimer || !e.touches || !e.touches[0]) return;
+          var dx = e.touches[0].clientX - lpStartX;
+          var dy = e.touches[0].clientY - lpStartY;
+          if (dx * dx + dy * dy > 64) {
+            clearTimeout(lpTimer);
+            lpTimer = null;
+          }
+        }, { passive: true });
+        el.addEventListener('touchend', function () {
+          clearTimeout(lpTimer);
+          lpTimer = null;
+        });
+
+        // Standard reliable click
+        el.addEventListener('click', function (e) {
+          if (lpFired) {
+            lpFired = false;
+            return;
+          }
+          e.stopPropagation();
+          js.selectedId = node.id;
+          if (isRoot) {
+            renderTree();
+            renderInspector();
+            return;
+          }
+          if (e.shiftKey || mode === 'sub') {
+            decNode(node.id);
+          } else {
+            incNode(node.id);
+          }
+        });
+
+        // Desktop right-click decrement
+        el.addEventListener('contextmenu', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          js.selectedId = node.id;
+          if (!isRoot) decNode(node.id);
+        });
+
+        layer.appendChild(el);
+      })(all[j]);
+    }
+  }
+
+  function renderInspector() {
+    var job = curJob();
+    var js = curJS();
+    var nm = getNodeMap(job);
+    var node = nm[js.selectedId] || job.root;
+    var isRoot = node.type === 'root';
+    var mx = isRoot ? 0 : getMaxLv(js, node);
+    var lv = isRoot ? 0 : (js.levels[node.id] || 0);
+    var unlocked = isRoot || isUnlocked(job, js.levels, node.id);
+
+    document.getElementById('insp-icon').innerHTML = makeEmblemSVG(node, job.id);
+    document.getElementById('insp-name').textContent = getName(job, js, node.id);
+    document.getElementById('rename-row').classList.remove('open');
+    document.getElementById('btn-rename').style.display = isRoot ? 'none' : '';
+
+    var statusText = isRoot ? '起点 (0pt)' : (lv >= 1 ? '習得済' : (unlocked ? '習得可' : '未解放'));
+    var typeText = isRoot ? 'ルート職' : (node.type === 'skill' ? 'スキル' : (node.inherit ? '継承ステ' : '通常ステ'));
+    document.getElementById('insp-sub').textContent = typeText + ' / ' + statusText;
+
+    // Special max-level toggle
+    var tBox = document.getElementById('toggle-max-box');
+    if (node.toggleableMax) {
+      tBox.style.display = 'flex';
+      var curMx = js.toggleMax[node.id] === 1 ? 1 : 5;
+      document.getElementById('btn-tmax-1').className = 'btn' + (curMx === 1 ? ' primary' : '');
+      document.getElementById('btn-tmax-5').className = 'btn' + (curMx === 5 ? ' warn' : '');
+    } else {
+      tBox.style.display = 'none';
+    }
+
+    var stepRow = document.getElementById('insp-stepper');
+    var starBar = document.getElementById('insp-star-bar');
+    var extra = document.getElementById('insp-extra-actions');
+    var prereq = document.getElementById('insp-prereq');
+    extra.innerHTML = '';
+    starBar.innerHTML = '';
+
+    if (isRoot) {
+      document.getElementById('insp-lv').textContent = '常時習得';
+      document.getElementById('insp-pt').textContent = '0 pt';
+      prereq.textContent = 'すべてのツリーの起点です。';
+      stepRow.style.display = 'none';
+      return;
+    }
+
+    stepRow.style.display = 'flex';
+    var lvStr = (node.type === 'skill' && mx === 5)
+      ? (lv === 0 ? '未習得' : (lv === 5 ? 'MAX (★4)' : ('Lv' + lv + ' (★' + (lv - 1) + ')')))
+      : (lv >= 1 ? '習得済 (1pt)' : '未習得 (0pt)');
+    document.getElementById('insp-lv').textContent = lvStr;
+    document.getElementById('insp-pt').textContent = lv + ' / ' + mx + ' pt';
+    document.getElementById('insp-lv-mid').textContent = (node.type === 'skill' && mx === 5) ? ('Lv' + lv) : (lv + '/' + mx);
+
+    document.getElementById('btn-insp-dec').disabled = lv <= 0;
+    document.getElementById('btn-insp-inc').disabled = !unlocked || lv >= mx;
+
+    // Prerequisite chips
+    prereq.innerHTML = '<span>前提(いずれか):</span>';
+    for (var i = 0; i < node.parents.length; i++) {
+      (function (pid) {
+        var ok = pid === 'root' || (js.levels[pid] || 0) >= 1;
+        var chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chip' + (ok ? ' ok' : '');
+        chip.textContent = (ok ? '✓ ' : '') + getName(job, js, pid);
+        chip.addEventListener('click', function () {
+          js.selectedId = pid;
+          renderTree();
+          renderInspector();
+        });
+        prereq.appendChild(chip);
+      })(node.parents[i]);
+    }
+
+    // Star bar buttons in detail panel
+    if (node.type === 'skill' && mx === 5) {
+      for (var s = 1; s <= 4; s++) {
+        (function (starIdx) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn' + (lv === starIdx + 1 ? ' warn' : '');
+          b.textContent = '★' + starIdx;
+          b.addEventListener('click', function () {
+            var cur = js.levels[node.id] || 0;
+            setNodeLv(node.id, cur === starIdx + 1 ? starIdx : starIdx + 1);
+          });
+          starBar.appendChild(b);
+        })(s);
+      }
+    }
+
+    // Locked: shortest path button
+    if (!unlocked) {
+      var path = findShortestPath(job, js.levels, node.id);
+      var cost = 0;
+      for (var k = 0; k < path.length; k++) {
+        if (path[k] !== 'root' && (js.levels[path[k]] || 0) === 0) cost++;
+      }
+      var pb = document.createElement('button');
+      pb.type = 'button';
+      pb.className = 'btn emerald';
+      pb.textContent = 'ここまで最短習得 (+' + cost + 'pt)';
+      pb.addEventListener('click', function () {
+        pushHistory(js);
+        for (var x = 0; x < path.length; x++) {
+          if (path[x] !== 'root' && (js.levels[path[x]] || 0) === 0) js.levels[path[x]] = 1;
+        }
+        saveState();
+        renderAll();
+        toast('「' + getName(job, js, node.id) + '」まで解放しました', 'ok');
+      });
+      extra.appendChild(pb);
+    }
+
+    // Learned with dependent children: cascade remove button
+    var blockers = getSoleDependents(job, js.levels, node.id);
+    if (lv >= 1 && blockers.length > 0) {
+      var cb = document.createElement('button');
+      cb.type = 'button';
+      cb.className = 'btn danger';
+      cb.textContent = '派生ごと解除';
+      cb.addEventListener('click', function () {
+        clearWithDependents(node.id);
+      });
+      extra.appendChild(cb);
+    }
+  }
+
+  function renderSummary() {
+    var job = curJob();
+    var js = curJS();
+    var used = getTotalSP(job, js);
+    var mx = getMaxSP(job, js);
+    var budgetVal = js.budget !== '' ? Number(js.budget) : null;
+
+    document.getElementById('sp-used').textContent = used;
+    document.getElementById('sp-max-txt').textContent = '/ ' + mx + ' pt';
+    document.getElementById('lv1-cost-txt').textContent = '全Lv1解放コスト: ' + job.nodes.length + ' pt';
+    document.getElementById('job-hint').textContent = job.hint;
+
+    var bInput = document.getElementById('input-budget');
+    if (document.activeElement !== bInput) bInput.value = js.budget;
+
+    var remEl = document.getElementById('sp-rem');
+    var bar = document.getElementById('sp-bar');
+    if (budgetVal !== null && isFinite(budgetVal)) {
+      var rem = budgetVal - used;
+      remEl.textContent = rem >= 0 ? ('予算残 ' + rem + 'pt') : ('予算超過 ' + Math.abs(rem) + 'pt');
+      remEl.style.color = rem >= 0 ? '#a7f3d0' : '#fda4af';
+      bar.style.width = Math.min(100, budgetVal > 0 ? (used / budgetVal) * 100 : 100) + '%';
+      bar.className = 'bar-fill' + (rem < 0 ? ' over' : '');
+    } else {
+      remEl.textContent = '残 ' + (mx - used) + 'pt';
+      remEl.style.color = '#a7f3d0';
+      bar.style.width = Math.min(100, mx > 0 ? (used / mx) * 100 : 0) + '%';
+      bar.className = 'bar-fill';
+    }
+
+    // Undo count
+    var uBtn = document.getElementById('btn-undo');
+    uBtn.disabled = js.history.length === 0;
+    document.getElementById('undo-count').textContent = js.history.length ? ('(' + js.history.length + ')') : '';
+
+    // Branch breakdown
+    var brOrder = [];
+    var brMap = {};
+    for (var i = 0; i < job.nodes.length; i++) {
+      var n = job.nodes[i];
+      if (!brMap[n.branch]) {
+        brMap[n.branch] = { used: 0, max: 0 };
+        brOrder.push(n.branch);
+      }
+      brMap[n.branch].used += js.levels[n.id] || 0;
+      brMap[n.branch].max += getMaxLv(js, n);
+    }
+    var blEl = document.getElementById('branch-list');
+    var blHtml = '';
+    for (var b = 0; b < brOrder.length; b++) {
+      var bName = brOrder[b];
+      var info = brMap[bName];
+      var pct = info.max > 0 ? (info.used / info.max) * 100 : 0;
+      blHtml += '<div><div style="display:flex;justify-content:space-between;margin-bottom:2px;">'
+        + '<span>' + esc(bName) + '</span>'
+        + '<span style="color:#7dd3fc;font-weight:700;font-variant-numeric:tabular-nums;">' + info.used + ' / ' + info.max + ' pt</span>'
+        + '</div><div class="bar-track" style="height:4px;"><div class="bar-fill" style="width:' + pct + '%"></div></div></div>';
+    }
+    blEl.innerHTML = blHtml;
+
+    // Status totals (Normal vs Inherit)
+    var norm = {};
+    var inh = {};
+    var customInh = [];
+    for (var j = 0; j < job.nodes.length; j++) {
+      var node = job.nodes[j];
+      if ((js.levels[node.id] || 0) >= 1 && node.type === 'stat') {
+        if (node.stat) {
+          for (var sk in node.stat) {
+            if (node.inherit) inh[sk] = (inh[sk] || 0) + node.stat[sk];
+            else norm[sk] = (norm[sk] || 0) + node.stat[sk];
+          }
+        } else if (node.inherit) {
+          customInh.push(getName(job, js, node.id));
+        }
+      }
+    }
+
+    var statKeys = Object.keys(STAT_LABELS);
+    var stHtml = '';
+    var nCells = '';
+    for (var x = 0; x < statKeys.length; x++) {
+      var nk = statKeys[x];
+      if (norm[nk]) nCells += '<div class="stat-cell"><div>' + STAT_LABELS[nk] + '</div><div class="stat-val">+' + norm[nk] + '</div></div>';
+    }
+    if (nCells) {
+      stHtml += '<div style="font-size:10px;color:#94a3b8;margin-bottom:3px;font-weight:800;">通常</div><div class="stat-grid">' + nCells + '</div>';
+    }
+    var iCells = '';
+    for (var y = 0; y < statKeys.length; y++) {
+      var ik = statKeys[y];
+      if (inh[ik]) iCells += '<div class="stat-cell inh"><div>' + STAT_LABELS[ik] + '</div><div class="stat-val">+' + inh[ik] + '</div></div>';
+    }
+    for (var c = 0; c < customInh.length; c++) {
+      iCells += '<div class="stat-cell inh"><div>' + esc(customInh[c]) + '</div><div class="stat-val">習得済</div></div>';
+    }
+    if (iCells) {
+      stHtml += '<div style="font-size:10px;color:#f9a8d4;margin:7px 0 3px;font-weight:800;">継承</div><div class="stat-grid">' + iCells + '</div>';
+    }
+    document.getElementById('stat-totals').innerHTML = stHtml || '<div style="font-size:11px;color:#94a3b8;text-align:center;">習得中のステータスはありません</div>';
+
+    // Acquired list
+    var acqWrap = document.getElementById('acq-list');
+    acqWrap.innerHTML = '';
+    var count = 0;
+    for (var a = 0; a < job.nodes.length; a++) {
+      (function (node) {
+        var lv = js.levels[node.id] || 0;
+        if (lv <= 0) return;
+        count++;
+        var mxLv = getMaxLv(js, node);
+        var lvLabel = (node.type === 'skill' && mxLv === 5) ? (lv === 5 ? 'MAX(★4)' : ('Lv' + lv + '(★' + (lv - 1) + ')')) : '1pt';
+        var row = document.createElement('div');
+        row.className = 'acq-row';
+
+        var main = document.createElement('button');
+        main.type = 'button';
+        main.className = 'acq-main';
+        main.innerHTML = '<span class="acq-name">' + esc(getName(job, js, node.id)) + '</span><span class="acq-lv">' + lvLabel + '</span>';
+        main.addEventListener('click', function () {
+          js.selectedId = node.id;
+          renderTree();
+          renderInspector();
+        });
+
+        var minus = document.createElement('button');
+        minus.type = 'button';
+        minus.className = 'acq-minus';
+        minus.textContent = '−';
+        minus.title = '-1';
+        minus.addEventListener('click', function () {
+          decNode(node.id);
+        });
+
+        row.appendChild(main);
+        row.appendChild(minus);
+        acqWrap.appendChild(row);
+      })(job.nodes[a]);
+    }
+    if (!count) {
+      acqWrap.innerHTML = '<div style="font-size:11px;color:#94a3b8;text-align:center;padding:8px 0;">まだスキルを習得していません</div>';
+    }
+  }
+
+  function renderAll() {
+    renderTabs();
+    renderTree();
+    renderInspector();
+    renderSummary();
+  }
+
+  // --- Wire Static Controls ---
+  document.getElementById('btn-mode-add').addEventListener('click', function () {
+    mode = 'add';
+    this.classList.add('active');
+    document.getElementById('btn-mode-sub').classList.remove('active');
+  });
+  document.getElementById('btn-mode-sub').addEventListener('click', function () {
+    mode = 'sub';
+    this.classList.add('active');
+    document.getElementById('btn-mode-add').classList.remove('active');
+  });
+  document.getElementById('btn-undo').addEventListener('click', undo);
+
+  document.getElementById('btn-preset-img').addEventListener('click', function () {
+    var job = curJob();
+    var js = curJS();
+    pushHistory(js);
+    for (var i = 0; i < job.nodes.length; i++) {
+      var n = job.nodes[i];
+      js.levels[n.id] = Math.min(n.init, getMaxLv(js, n));
+    }
+    saveState();
+    renderAll();
+    toast(job.name + ': 画像の状態に戻しました', 'ok');
+  });
+  document.getElementById('btn-preset-lv1').addEventListener('click', function () {
+    var job = curJob();
+    var js = curJS();
+    pushHistory(js);
+    for (var i = 0; i < job.nodes.length; i++) js.levels[job.nodes[i].id] = 1;
+    saveState();
+    renderAll();
+    toast(job.name + ': 全Lv1 (' + job.nodes.length + 'pt) に設定しました', 'ok');
+  });
+  document.getElementById('btn-preset-max').addEventListener('click', function () {
+    var job = curJob();
+    var js = curJS();
+    pushHistory(js);
+    for (var i = 0; i < job.nodes.length; i++) js.levels[job.nodes[i].id] = getMaxLv(js, job.nodes[i]);
+    saveState();
+    renderAll();
+    toast(job.name + ': 全MAX (' + getMaxSP(job, js) + 'pt) に設定しました', 'ok');
+  });
+  document.getElementById('btn-preset-reset').addEventListener('click', function () {
+    var job = curJob();
+    var js = curJS();
+    pushHistory(js);
+    for (var i = 0; i < job.nodes.length; i++) js.levels[job.nodes[i].id] = 0;
+    saveState();
+    renderAll();
+    toast(job.name + ': リセットしました (0pt)', 'info');
+  });
+
+  document.getElementById('btn-zoom-in').addEventListener('click', function () {
+    zoom = Math.min(1.6, zoom + 0.12);
+    applyZoom();
+  });
+  document.getElementById('btn-zoom-out').addEventListener('click', function () {
+    zoom = Math.max(0.32, zoom - 0.12);
+    applyZoom();
+  });
+  document.getElementById('btn-fit').addEventListener('click', fitView);
+
+  document.getElementById('btn-insp-dec').addEventListener('click', function () { decNode(curJS().selectedId); });
+  document.getElementById('btn-insp-inc').addEventListener('click', function () { incNode(curJS().selectedId); });
+
+  function setToggleMax(val) {
+    var job = curJob();
+    var js = curJS();
+    var node = getNodeMap(job)[js.selectedId];
+    if (!node || !node.toggleableMax) return;
+    if (js.toggleMax[node.id] === val) return;
+    pushHistory(js);
+    js.toggleMax[node.id] = val;
+    if (val === 1 && (js.levels[node.id] || 0) > 1) js.levels[node.id] = 1;
+    saveState();
+    renderAll();
+    toast(getName(job, js, node.id) + ' を ' + (val === 1 ? '1pt固定' : 'Lv5(★4)') + ' に切り替えました', 'ok');
+  }
+  document.getElementById('btn-tmax-1').addEventListener('click', function () { setToggleMax(1); });
+  document.getElementById('btn-tmax-5').addEventListener('click', function () { setToggleMax(5); });
+
+  function openRename() {
+    var job = curJob();
+    var js = curJS();
+    if (js.selectedId === 'root') return;
+    document.getElementById('rename-input').value = getName(job, js, js.selectedId);
+    document.getElementById('rename-row').classList.add('open');
+    document.getElementById('rename-input').focus();
+  }
+  document.getElementById('btn-rename').addEventListener('click', openRename);
+  document.getElementById('insp-name').addEventListener('dblclick', openRename);
+  document.getElementById('btn-rename-cancel').addEventListener('click', function () {
+    document.getElementById('rename-row').classList.remove('open');
+  });
+  document.getElementById('btn-rename-save').addEventListener('click', function () {
+    var js = curJS();
+    var val = document.getElementById('rename-input').value.trim();
+    if (val) js.names[js.selectedId] = val.slice(0, 28);
+    else delete js.names[js.selectedId];
+    saveState();
+    document.getElementById('rename-row').classList.remove('open');
+    renderAll();
+    toast('名称を保存しました', 'ok');
+  });
+
+  document.getElementById('input-budget').addEventListener('input', function (e) {
+    curJS().budget = e.target.value.trim();
+    saveState();
+    renderSummary();
+  });
+
+  document.getElementById('btn-copy').addEventListener('click', function () {
+    var job = curJob();
+    var js = curJS();
+    var used = getTotalSP(job, js);
+    var mx = getMaxSP(job, js);
+    var lines = ['【' + job.name + ' スキル構成】', '使用SP: ' + used + ' / ' + mx + ' pt', ''];
+    for (var i = 0; i < job.nodes.length; i++) {
+      var n = job.nodes[i];
+      var lv = js.levels[n.id] || 0;
+      if (lv <= 0) continue;
+      var mxLv = getMaxLv(js, n);
+      lines.push((n.type === 'skill' && mxLv === 5)
+        ? ('・' + getName(job, js, n.id) + ' ' + (lv === 5 ? 'MAX(★4)' : ('Lv' + lv + '(★' + (lv - 1) + ')')) + ' [' + lv + 'pt]')
+        : ('・' + getName(job, js, n.id) + ' [1pt]'));
+    }
+    var text = lines.join('\n');
+
+    function fallbackCopy() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        toast('構成をコピーしました', 'ok');
+      } catch (err) {
+        toast('コピーに失敗しました', 'warn');
+      }
+      document.body.removeChild(ta);
+    }
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        toast('構成をコピーしました', 'ok');
+      }, fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  });
+
+  window.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      undo();
+    }
+  });
+  window.addEventListener('resize', fitView);
+
+  // Boot
+  loadState();
+  renderAll();
+  fitView();
+})();
+</script>
+</body>
+</html>
